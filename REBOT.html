@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Robot Pro+</title>
+
+<style>
+body{
+  margin:0;
+  height:100vh;
+  overflow:hidden;
+  background: radial-gradient(circle at top, #1b2a3a, #05070a);
+  font-family:Arial;
+}
+
+/* الأرض */
+.ground{
+  position:absolute;
+  bottom:0;
+  width:100%;
+  height:140px;
+  background: linear-gradient(#0f5132, #06301d);
+}
+
+/* الروبوت */
+.robot{
+  position:absolute;
+  bottom:140px;
+  left:-150px;
+  width:140px;
+  height:200px;
+  animation: walk 8s linear infinite;
+  cursor:pointer;
+}
+
+/* إيقاف الحركة */
+.robot.paused{
+  animation-play-state: paused;
+}
+
+/* الرأس */
+.head{
+  width:70px;
+  height:70px;
+  margin:auto;
+  border-radius:14px;
+  background: linear-gradient(145deg, #9aa3ad, #4d5560);
+  position:relative;
+}
+
+/* العين */
+.eye{
+  width:14px;
+  height:14px;
+  background:cyan;
+  border-radius:50%;
+  position:absolute;
+  top:25px;
+  box-shadow:0 0 10px cyan;
+  transition:0.1s;
+}
+
+/* الجسم */
+.body{
+  width:100px;
+  height:85px;
+  margin:auto;
+  margin-top:8px;
+  border-radius:14px;
+  background: linear-gradient(145deg, #777, #333);
+  position:relative;
+}
+
+.screen{
+  width:80px;
+  height:25px;
+  background:black;
+  color:lime;
+  font-size:10px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:absolute;
+  top:25px;
+  left:50%;
+  transform:translateX(-50%);
+  border-radius:5px;
+}
+
+/* الأطراف */
+.arm,.leg{
+  position:absolute;
+  background:#444;
+  border-radius:10px;
+}
+
+.arm{
+  width:18px;
+  height:60px;
+  top:75px;
+}
+
+.arm.left{
+  left:-20px;
+  animation: arm .6s infinite alternate;
+}
+
+.arm.right{
+  right:-20px;
+  animation: arm .6s infinite alternate-reverse;
+}
+
+.leg{
+  width:20px;
+  height:70px;
+  bottom:-70px;
+}
+
+.leg.left{
+  left:25px;
+  animation: leg .6s infinite alternate;
+}
+
+.leg.right{
+  right:25px;
+  animation: leg .6s infinite alternate-reverse;
+}
+
+/* الحركة */
+@keyframes walk{
+  0%{ left:-200px; }
+  100%{ left:110%; }
+}
+
+@keyframes arm{
+  0%{transform:rotate(20deg);}
+  100%{transform:rotate(-20deg);}
+}
+
+@keyframes leg{
+  0%{transform:rotate(-20deg);}
+  100%{transform:rotate(20deg);}
+}
+
+.bubble{
+  position:absolute;
+  bottom:260px;
+  left:50%;
+  transform:translateX(-50%);
+  background:white;
+  padding:8px 12px;
+  border-radius:10px;
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="robot" id="robot">
+  <div class="head">
+    <div class="eye" id="eyeL" style="left:15px"></div>
+    <div class="eye" id="eyeR" style="right:15px"></div>
+  </div>
+
+  <div class="body">
+    <div class="screen" id="screen">READY 🤖</div>
+  </div>
+
+  <div class="arm left"></div>
+  <div class="arm right"></div>
+  <div class="leg left"></div>
+  <div class="leg right"></div>
+</div>
+
+<div class="ground"></div>
+<div class="bubble" id="bubble"></div>
+
+<script>
+
+const robot = document.getElementById("robot");
+const bubble = document.getElementById("bubble");
+const screen = document.getElementById("screen");
+
+let paused = false;
+
+/* ================= CLICK ================= */
+robot.onclick = () => {
+  paused = !paused;
+  robot.classList.toggle("paused");
+  respond(paused ? "Robot stopped" : "Robot moving");
+};
+
+/* ================= EYES FOLLOW ================= */
+document.addEventListener("mousemove",(e)=>{
+  moveEye("eyeL",e);
+  moveEye("eyeR",e);
+});
+
+function moveEye(id,e){
+  const eye = document.getElementById(id);
+
+  const x = (e.clientX / window.innerWidth) * 10 - 5;
+  const y = (e.clientY / window.innerHeight) * 10 - 5;
+
+  // ✅ FIXED BUG HERE
+  eye.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+/* ================= VOICE ================= */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec;
+
+if(SpeechRecognition){
+  rec = new SpeechRecognition();
+  rec.lang = "en-US";
+  rec.continuous = true;
+  rec.start();
+
+  rec.onresult = (event)=>{
+    const text = event.results[event.results.length-1][0].transcript.toLowerCase();
+    handleCommand(text);
+  };
+}
+
+/* ================= AI COMMANDS ================= */
+function handleCommand(text){
+
+  if(text.includes("stop") || text.includes("قف")){
+    paused = true;
+    robot.classList.add("paused");
+    respond("Stopping");
+  }
+
+  else if(text.includes("go") || text.includes("امشي")){
+    paused = false;
+    robot.classList.remove("paused");
+    respond("Moving forward");
+  }
+
+  else if(text.includes("hello") || text.includes("مرحبا")){
+    respond("Hello! I am your AI Robot");
+  }
+
+  else if(text.includes("time")){
+    const t = new Date().toLocaleTimeString();
+    respond("Time is " + t);
+  }
+
+  else if(text.includes("faster")){
+    robot.style.animationDuration = "4s";
+    respond("Speed increased");
+  }
+
+  else if(text.includes("slower")){
+    robot.style.animationDuration = "10s";
+    respond("Speed decreased");
+  }
+
+  else{
+    respond("Command not recognized");
+  }
+}
+
+/* ================= RESPONSE ================= */
+function respond(text){
+  screen.innerText = text;
+  bubble.style.display = "block";
+  bubble.innerText = text;
+
+  const msg = new SpeechSynthesisUtterance(text);
+  msg.lang = "en-US";
+  speechSynthesis.speak(msg);
+
+  setTimeout(()=>{
+    bubble.style.display = "none";
+  },2000);
+}
+
+/* ================= KEYBOARD ================= */
+document.addEventListener("keydown",(e)=>{
+  if(e.key === " "){
+    robot.click();
+  }
+});
+
+</script>
+
+</body>
+</html>
